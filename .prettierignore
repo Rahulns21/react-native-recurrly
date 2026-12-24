@@ -1,0 +1,11 @@
+node_modules
+.expo
+.expo-shared
+dist
+web-build
+ios
+android
+build
+coverage
+package-lock.json
+*.lock

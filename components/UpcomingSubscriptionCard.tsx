@@ -23,10 +23,6 @@ const UpcomingSubscriptionCard = ({
           </Text>
         </View>
       </View>
-
-      <Text className="upcoming-name" numberOfLines={1}>
-        {name}
-      </Text>
     </View>
   );
 };

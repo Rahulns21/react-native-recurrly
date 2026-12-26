@@ -15,8 +15,62 @@ import ListHeading from "@/components/ListHeading";
 import UpcomingSubscriptionCard from "@/components/UpcomingSubscriptionCard";
 import SubscriptionCard from "@/components/SubscriptionCard";
 import { useState } from "react";
+import { router } from "expo-router";
 
 const SafeAreaView = styled(RNSafeAreaView);
+
+const navigateToSubscriptions = () => {
+  router.push("/(tabs)/subscriptions");
+};
+
+function HomeListHeader() {
+  return (
+    <>
+      <View className="home-header">
+        <View className="home-user">
+          <Image source={images.avatar} className="home-avatar" />
+          <Text className="home-user-name">{HOME_USER.name}</Text>
+        </View>
+
+        <Image source={icons.add} className="home-add-icon" />
+      </View>
+
+      <View className="home-balance-card">
+        <Text className="home-balance-label">Balance</Text>
+        <View className="home-balance-row">
+          <Text className="home-balance-amount">
+            {formatCurrency(HOME_BALANCE.amount)}
+          </Text>
+          <Text className="home-balance-date">
+            {dayjs(HOME_BALANCE.nextRenewalDate).format("MM/DD")}
+          </Text>
+        </View>
+      </View>
+
+      <View className="mb-5">
+        <ListHeading
+          title="Upcoming Subscriptions"
+          onPress={navigateToSubscriptions}
+        />
+        <FlatList
+          data={UPCOMING_SUBSCRIPTIONS}
+          renderItem={({ item }) => <UpcomingSubscriptionCard {...item} />}
+          keyExtractor={(item) => item.id}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          ListEmptyComponent={() => (
+            <Text className="home-empty-state">No upcoming subscriptions</Text>
+          )}
+        />
+      </View>
+
+      <ListHeading
+        title="All Subscriptions"
+        onPress={navigateToSubscriptions}
+      />
+    </>
+  );
+}
 
 export default function App() {
   const [expandedSubscriptionId, setExpandedSubscriptionId] = useState<
@@ -26,50 +80,7 @@ export default function App() {
   return (
     <SafeAreaView className="bg-background flex-1 p-5">
       <FlatList
-        ListHeaderComponent={() => (
-          <>
-            <View className="home-header">
-              <View className="home-user">
-                <Image source={images.avatar} className="home-avatar" />
-                <Text className="home-user-name">{HOME_USER.name}</Text>
-              </View>
-
-              <Image source={icons.add} className="home-add-icon" />
-            </View>
-
-            <View className="home-balance-card">
-              <Text className="home-balance-label">Balance</Text>
-              <View className="home-balance-row">
-                <Text className="home-balance-amount">
-                  {formatCurrency(HOME_BALANCE.amount)}
-                </Text>
-                <Text className="home-balance-date">
-                  {dayjs(HOME_BALANCE.nextRenewalDate).format("MM/DD")}
-                </Text>
-              </View>
-            </View>
-
-            <View className="mb-5">
-              <ListHeading title="Upcoming Subscriptions" />
-              <FlatList
-                data={UPCOMING_SUBSCRIPTIONS}
-                renderItem={({ item }) => (
-                  <UpcomingSubscriptionCard {...item} />
-                )}
-                keyExtractor={(item) => item.id}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                ListEmptyComponent={() => (
-                  <Text className="home-empty-state">
-                    No upcoming subscriptions
-                  </Text>
-                )}
-              />
-            </View>
-
-            <ListHeading title="All Subscriptions" />
-          </>
-        )}
+        ListHeaderComponent={HomeListHeader}
         className="flex-1"
         data={HOME_SUBSCRIPTIONS}
         renderItem={({ item }) => (

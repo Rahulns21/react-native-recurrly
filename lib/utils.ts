@@ -16,10 +16,8 @@ export function formatCurrency(value: number, currency = "USD"): string {
 export function formatSubscriptionDateTime(value?: string): string {
   const date = dayjs(value);
 
-  if (!value) return "Not provided";
-
-  if (!value.trim() || !date.isValid()) {
-    return "not provided";
+  if (!value?.trim() || !date.isValid()) {
+    return "Not provided";
   }
 
   return date.format("MM/DD/YYYY");

@@ -10,8 +10,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { usePostHog } from "posthog-react-native";
 
 const SignUp = () => {
+  const posthog = usePostHog();
   const { signUp, fetchStatus } = useSignUp();
   const { startSSOFlow } = useSSO();
 
@@ -92,6 +94,8 @@ const SignUp = () => {
           const { error } = await signUp.finalize({});
           if (error) {
             setError(error.message ?? "Session activation failed.");
+          } else {
+            posthog?.capture("user_signed_up", { method: "email_password" });
           }
         } catch (err: any) {
           setError(err?.message ?? "Session activation failed.");
@@ -126,6 +130,7 @@ const SignUp = () => {
       });
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId });
+        posthog?.capture("sso_sign_up_completed", { method: "google" });
       }
     } catch (err: any) {
       setError(err?.message ?? "Google sign up failed.");

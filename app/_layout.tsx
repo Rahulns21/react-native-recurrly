@@ -1,9 +1,19 @@
-import { ClerkProvider, useAuth } from "@clerk/expo";
+import { ClerkProvider, useAuth, useUser } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import "@/global.css";
-import { router, SplashScreen, Stack, useRootNavigationState, useSegments } from "expo-router";
+import {
+  router,
+  SplashScreen,
+  Stack,
+  useGlobalSearchParams,
+  usePathname,
+  useRootNavigationState,
+  useSegments,
+} from "expo-router";
 import { useFonts } from "expo-font";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { PostHogProvider } from "posthog-react-native";
+import { posthog } from "@/lib/posthog";
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
 
@@ -31,10 +41,16 @@ export default function RootLayout() {
 
   if (!fontsLoaded) return null;
 
-  return (
+  const appTree = (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <AuthGate />
     </ClerkProvider>
+  );
+
+  return posthog ? (
+    <PostHogProvider client={posthog}>{appTree}</PostHogProvider>
+  ) : (
+    appTree
   );
 }
 
@@ -42,6 +58,41 @@ function AuthGate() {
   const { isLoaded, isSignedIn } = useAuth();
   const segments = useSegments();
   const navigationState = useRootNavigationState();
+  const { user } = useUser();
+  const identifiedUserId = useRef<string | null>(null);
+  const pathname = usePathname();
+  const params = useGlobalSearchParams();
+
+  // Expo Router does not autocapture navigation, so record each screen view manually.
+  const paramsKey = JSON.stringify(params);
+  useEffect(() => {
+    if (!navigationState?.key) return;
+    posthog?.screen(pathname, params);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, paramsKey, navigationState?.key]);
+
+  // Identify with the stable Clerk user id once the user is known; reset on sign-out.
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    if (isSignedIn && user?.id) {
+      if (identifiedUserId.current === user.id) return;
+      identifiedUserId.current = user.id;
+      const email = user.primaryEmailAddress?.emailAddress;
+      const name = user.fullName ?? user.username;
+      posthog?.identify(user.id, {
+        ...(email ? { email } : {}),
+        ...(name ? { name } : {}),
+      });
+      posthog?.logger.info("auth_session_identified", {
+        auth_provider: "clerk",
+      });
+    } else if (!isSignedIn && identifiedUserId.current) {
+      identifiedUserId.current = null;
+      posthog?.logger.info("auth_session_cleared", { auth_provider: "clerk" });
+      posthog?.reset();
+    }
+  }, [isLoaded, isSignedIn, user]);
 
   useEffect(() => {
     if (!isLoaded || !navigationState?.key) return;

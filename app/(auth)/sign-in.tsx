@@ -10,8 +10,10 @@ import {
   View,
 } from "react-native";
 import * as Linking from "expo-linking";
+import { usePostHog } from "posthog-react-native";
 
 const SignIn = () => {
+  const posthog = usePostHog();
   const { signIn, fetchStatus } = useSignIn();
   const [emailAddress, setEmailAddress] = useState("");
   const [password, setPassword] = useState("");
@@ -27,6 +29,10 @@ const SignIn = () => {
         const { error } = await signIn.password({ emailAddress, password });
         if (error) {
           setError(error.message ?? "Sign in failed.");
+          posthog?.logger.warn("sign_in_failed", {
+            method: "email_password",
+            stage: "password",
+          });
           return;
         }
       }
@@ -36,6 +42,15 @@ const SignIn = () => {
           const { error } = await signIn.finalize({});
           if (error) {
             setError(error.message ?? "Session activation failed.");
+            posthog?.logger.warn("sign_in_failed", {
+              method: "email_password",
+              stage: "finalize",
+            });
+          } else {
+            posthog?.capture("user_signed_in", { method: "email_password" });
+            posthog?.logger.info("sign_in_completed", {
+              method: "email_password",
+            });
           }
         } catch (err: any) {
           setError(err?.message ?? "Session activation failed.");
@@ -59,9 +74,14 @@ const SignIn = () => {
       });
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId });
+        posthog?.capture("user_signed_in", { method: "google" });
       }
     } catch (err: any) {
       setError(err?.message ?? "Google sign in failed.");
+      posthog?.logger.error("sign_in_failed", {
+        method: "google",
+        stage: "sso",
+      });
     } finally {
       setIsLoading(false);
     }

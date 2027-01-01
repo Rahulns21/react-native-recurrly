@@ -17,15 +17,18 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { useUser } from "@clerk/expo";
 import DefaultAvatar from "@/assets/images/default-user.svg";
+import { usePostHog } from "posthog-react-native";
 
 const SafeAreaView = styled(RNSafeAreaView);
 
-const navigateToSubscriptions = () => {
-  router.push("/(tabs)/subscriptions");
-};
-
 function HomeListHeader() {
   const { user } = useUser();
+  const posthog = usePostHog();
+
+  const navigateToSubscriptions = (section: string) => {
+    posthog?.capture("view_all_subscriptions_clicked", { section });
+    router.push("/(tabs)/subscriptions");
+  };
   const displayName =
     user?.firstName ??
     user?.username ??
@@ -65,7 +68,7 @@ function HomeListHeader() {
       <View className="mb-5">
         <ListHeading
           title="Upcoming Subscriptions"
-          onPress={navigateToSubscriptions}
+          onPress={() => navigateToSubscriptions("upcoming")}
         />
         <FlatList
           data={UPCOMING_SUBSCRIPTIONS}
@@ -81,7 +84,7 @@ function HomeListHeader() {
 
       <ListHeading
         title="All Subscriptions"
-        onPress={navigateToSubscriptions}
+        onPress={() => navigateToSubscriptions("all")}
       />
     </>
   );
@@ -91,6 +94,7 @@ export default function App() {
   const [expandedSubscriptionId, setExpandedSubscriptionId] = useState<
     string | null
   >(null);
+  const posthog = usePostHog();
 
   return (
     <SafeAreaView className="bg-background flex-1 p-5">
@@ -102,11 +106,22 @@ export default function App() {
           <SubscriptionCard
             {...item}
             expanded={expandedSubscriptionId === item.id}
-            onPress={() =>
+            onPress={() => {
+              if (expandedSubscriptionId !== item.id) {
+                posthog?.capture("subscription_expanded", {
+                  subscription_id: item.id,
+                  subscription_name: item.name,
+                  category: item.category ?? null,
+                  billing: item.billing,
+                  price: item.price,
+                  currency: item.currency ?? null,
+                  status: item.status ?? null,
+                });
+              }
               setExpandedSubscriptionId(
                 expandedSubscriptionId === item.id ? null : item.id,
-              )
-            }
+              );
+            }}
           />
         )}
         keyExtractor={(item) => item.id}

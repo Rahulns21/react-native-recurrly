@@ -1,9 +1,8 @@
 import { styled } from "nativewind";
-import { FlatList, Image, Text, View } from "react-native";
+import { FlatList, Image, Pressable, Text, View } from "react-native";
 import { SafeAreaView as RNSafeAreaView } from "react-native-safe-area-context";
 import {
   HOME_BALANCE,
-  HOME_SUBSCRIPTIONS,
   HOME_USER,
   UPCOMING_SUBSCRIPTIONS,
 } from "@/constants/data";
@@ -18,10 +17,16 @@ import { router } from "expo-router";
 import { useUser } from "@clerk/expo";
 import DefaultAvatar from "@/assets/images/default-user.svg";
 import { usePostHog } from "posthog-react-native";
+import CreateSubscriptionModal from "@/components/CreateSubscriptionModal";
+import { useSubscriptions } from "@/contexts/SubscriptionsContext";
 
 const SafeAreaView = styled(RNSafeAreaView);
 
-function HomeListHeader() {
+function HomeListHeader({
+  onAddSubscription,
+}: {
+  onAddSubscription: () => void;
+}) {
   const { user } = useUser();
   const posthog = usePostHog();
 
@@ -50,7 +55,14 @@ function HomeListHeader() {
           <Text className="home-user-name">{displayName}</Text>
         </View>
 
-        <Image source={icons.add} className="home-add-icon" />
+        <Pressable
+          onPress={onAddSubscription}
+          accessibilityRole="button"
+          accessibilityLabel="Add subscription"
+          hitSlop={8}
+        >
+          <Image source={icons.add} className="home-add-icon" />
+        </Pressable>
       </View>
 
       <View className="home-balance-card">
@@ -91,17 +103,23 @@ function HomeListHeader() {
 }
 
 export default function App() {
+  const { subscriptions, addSubscription } = useSubscriptions();
   const [expandedSubscriptionId, setExpandedSubscriptionId] = useState<
     string | null
   >(null);
+  const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
   const posthog = usePostHog();
 
   return (
     <SafeAreaView className="bg-background flex-1 p-5">
       <FlatList
-        ListHeaderComponent={HomeListHeader}
+        ListHeaderComponent={
+          <HomeListHeader
+            onAddSubscription={() => setIsCreateModalVisible(true)}
+          />
+        }
         className="flex-1"
-        data={HOME_SUBSCRIPTIONS}
+        data={subscriptions}
         renderItem={({ item }) => (
           <SubscriptionCard
             {...item}
@@ -132,6 +150,11 @@ export default function App() {
         ListEmptyComponent={() => (
           <Text className="home-empty-state">No subscriptions</Text>
         )}
+      />
+      <CreateSubscriptionModal
+        visible={isCreateModalVisible}
+        onClose={() => setIsCreateModalVisible(false)}
+        onCreate={addSubscription}
       />
     </SafeAreaView>
   );

@@ -10,6 +10,7 @@
   --color-card: #fff8e7;
   --color-muted: #f6eecf;
   --color-muted-foreground: rgba(0, 0, 0, 0.6);
+  --color-search-muted: #6b7280;
   --color-primary: #081126;
   --color-accent: #ea7a53;
   --color-border: rgba(0, 0, 0, 0.1);
@@ -219,6 +220,14 @@
   }
 
   .sub-cancel-text {
+    @apply font-sans-bold text-background;
+  }
+
+  .sub-delete {
+    @apply bg-destructive mt-2 items-center rounded-full py-3;
+  }
+
+  .sub-delete-text {
     @apply font-sans-bold text-background;
   }
 

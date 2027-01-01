@@ -31,6 +31,20 @@ const CATEGORIES = [
 type SubscriptionCategory = (typeof CATEGORIES)[number];
 type BillingFrequency = "Monthly" | "Yearly";
 
+const PRICE_DECIMAL_SEPARATOR = new Intl.NumberFormat()
+  .formatToParts(1.1)
+  .find((part) => part.type === "decimal")?.value;
+
+const parsePrice = (value: string): number => {
+  const parts = value.trim().split(PRICE_DECIMAL_SEPARATOR ?? ".");
+
+  if (parts.length > 2 || parts.some((part) => !/^\d+$/.test(part))) {
+    return Number.NaN;
+  }
+
+  return Number(parts.join("."));
+};
+
 const CATEGORY_COLORS: Record<SubscriptionCategory, string> = {
   Entertainment: "#f5c542",
   "AI Tools": "#b8d4e3",
@@ -58,7 +72,7 @@ const CreateSubscriptionModal = ({
   const [frequency, setFrequency] = useState<BillingFrequency>("Monthly");
   const [category, setCategory] = useState<SubscriptionCategory>("Other");
 
-  const parsedPrice = Number(price.trim());
+  const parsedPrice = parsePrice(price);
   const isValid =
     name.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice > 0;
 

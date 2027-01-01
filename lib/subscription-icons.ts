@@ -6,6 +6,18 @@ import { icons } from "@/constants/icons";
 const normalize = (value: string) =>
   value.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+const tokenize = (value: string) =>
+  value
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+const matchesPhrase = (tokens: string[], phraseTokens: string[]) =>
+  phraseTokens.length > 0 &&
+  tokens.some((_, start) =>
+    phraseTokens.every((token, offset) => tokens[start + offset] === token),
+  );
+
 const iconCatalog: SimpleIcon[] = Object.values(simpleIcons);
 
 const searchableIcons = iconCatalog
@@ -13,6 +25,8 @@ const searchableIcons = iconCatalog
     icon,
     slug: normalize(icon.slug),
     title: normalize(icon.title),
+    slugTokens: tokenize(icon.slug),
+    titleTokens: tokenize(icon.title),
   }))
   .sort(
     (left, right) =>
@@ -49,17 +63,11 @@ export function findSubscriptionBrandIconSlug(
     return exactMatch.icon.slug;
   }
 
-  const nameTokens = new Set(
-    name
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter(Boolean),
-  );
+  const nameTokens = tokenize(name);
   const match = searchableIcons.find(
-    ({ slug, title }) =>
-      (slug.length > 1 && nameTokens.has(slug)) ||
-      (slug.length >= 4 && normalizedName.includes(slug)) ||
-      (title.length >= 4 && normalizedName.includes(title)),
+    ({ slug, title, slugTokens, titleTokens }) =>
+      (slug.length > 1 && matchesPhrase(nameTokens, slugTokens)) ||
+      (title.length >= 4 && matchesPhrase(nameTokens, titleTokens)),
   );
 
   return match?.icon.slug;

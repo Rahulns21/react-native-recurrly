@@ -1,8 +1,8 @@
-import { useSignUp, useSSO } from "@clerk/expo";
+import { isClerkAPIResponseError, useSignUp, useSSO } from "@clerk/expo";
 import { Ionicons } from "@expo/vector-icons";
 import { Link } from "expo-router";
 import * as Linking from "expo-linking";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -19,22 +19,56 @@ const SignUp = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
+  const [hasCreatedSignUp, setHasCreatedSignUp] = useState(false);
   const [pendingVerification, setPendingVerification] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown === 0) return;
+
+    const timer = setTimeout(() => {
+      setResendCooldown((seconds) => seconds - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const updateRetryDelay = (err: unknown) => {
+    if (isClerkAPIResponseError(err) && err.retryAfter !== undefined) {
+      setResendCooldown(err.retryAfter);
+    }
+  };
+
+  const sendVerificationCode = async () => {
+    const { error } = await signUp.verifications.sendEmailCode();
+    if (error) {
+      setError(error.message ?? "Failed to send verification code.");
+      updateRetryDelay(error);
+      return false;
+    }
+
+    setResendCooldown(30);
+    return true;
+  };
 
   const handleSignUp = async () => {
     setIsLoading(true);
     setError("");
     try {
-      const { error } = await signUp.password({ emailAddress, password });
-      if (error) {
-        setError(error.message ?? "Sign up failed.");
-        return;
+      if (!hasCreatedSignUp) {
+        const { error } = await signUp.password({ emailAddress, password });
+        if (error) {
+          setError(error.message ?? "Sign up failed.");
+          return;
+        }
+        setHasCreatedSignUp(true);
       }
-      await signUp.verifications.sendEmailCode();
-      setPendingVerification(true);
+
+      if (await sendVerificationCode()) setPendingVerification(true);
     } catch (err: any) {
+      updateRetryDelay(err);
       setError(err?.message ?? "Sign up failed.");
     } finally {
       setIsLoading(false);
@@ -45,14 +79,39 @@ const SignUp = () => {
     setIsLoading(true);
     setError("");
     try {
-      const { error } = await signUp.verifications.verifyEmailCode({ code });
-      if (error) {
-        setError(error.message ?? "Invalid code.");
-        return;
+      if (signUp.status !== "complete") {
+        const { error } = await signUp.verifications.verifyEmailCode({ code });
+        if (error) {
+          setError(error.message ?? "Invalid code.");
+          return;
+        }
       }
-      await signUp.finalize({});
+
+      if (signUp.status === "complete") {
+        try {
+          const { error } = await signUp.finalize({});
+          if (error) {
+            setError(error.message ?? "Session activation failed.");
+          }
+        } catch (err: any) {
+          setError(err?.message ?? "Session activation failed.");
+        }
+      }
     } catch (err: any) {
       setError(err?.message ?? "Verification failed.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setIsLoading(true);
+    setError("");
+    try {
+      await sendVerificationCode();
+    } catch (err: any) {
+      updateRetryDelay(err);
+      setError(err?.message ?? "Failed to resend verification code.");
     } finally {
       setIsLoading(false);
     }
@@ -127,27 +186,55 @@ const SignUp = () => {
       {error ? <Text className="mb-3 text-red-500">{error}</Text> : null}
 
       {pendingVerification ? (
-        <Pressable
-          className="w-full items-center rounded-xl bg-blue-500 p-4"
-          onPress={handleVerify}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <ActivityIndicator color="white" />
-          ) : (
-            <Text className="font-semibold text-white">Verify email</Text>
-          )}
-        </Pressable>
+        <>
+          <Pressable
+            className="w-full items-center rounded-xl bg-blue-500 p-4"
+            onPress={handleVerify}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text className="font-semibold text-white">
+                {signUp.status === "complete"
+                  ? "Retry session activation"
+                  : "Verify email"}
+              </Text>
+            )}
+          </Pressable>
+          {signUp.status !== "complete" ? (
+            <Pressable
+              className="mt-2 p-3"
+              onPress={handleResendCode}
+              disabled={isLoading || resendCooldown > 0}
+              accessibilityRole="button"
+            >
+              <Text className="font-semibold text-blue-500">
+                {resendCooldown > 0
+                  ? `Resend code in ${resendCooldown}s`
+                  : "Resend code"}
+              </Text>
+            </Pressable>
+          ) : null}
+        </>
       ) : (
         <Pressable
           className="w-full items-center rounded-xl bg-blue-500 p-4"
           onPress={handleSignUp}
-          disabled={isLoading || fetchStatus === "fetching"}
+          disabled={
+            isLoading ||
+            fetchStatus === "fetching" ||
+            (hasCreatedSignUp && resendCooldown > 0)
+          }
         >
           {isLoading ? (
             <ActivityIndicator color="white" />
           ) : (
-            <Text className="font-semibold text-white">Sign Up</Text>
+            <Text className="font-semibold text-white">
+              {hasCreatedSignUp && resendCooldown > 0
+                ? `Try again in ${resendCooldown}s`
+                : "Sign Up"}
+            </Text>
           )}
         </Pressable>
       )}

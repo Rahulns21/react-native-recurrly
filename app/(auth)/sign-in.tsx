@@ -23,13 +23,23 @@ const SignIn = () => {
     setIsLoading(true);
     setError("");
     try {
-      const { error } = await signIn.password({ emailAddress, password });
-      if (error) {
-        setError(error.message ?? "Sign in failed.");
-        return;
+      if (signIn.status !== "complete") {
+        const { error } = await signIn.password({ emailAddress, password });
+        if (error) {
+          setError(error.message ?? "Sign in failed.");
+          return;
+        }
       }
+
       if (signIn.status === "complete") {
-        await signIn.finalize({});
+        try {
+          const { error } = await signIn.finalize({});
+          if (error) {
+            setError(error.message ?? "Session activation failed.");
+          }
+        } catch (err: any) {
+          setError(err?.message ?? "Session activation failed.");
+        }
       }
     } catch (err: any) {
       setError(err?.message ?? "Sign in failed.");
@@ -104,7 +114,11 @@ const SignIn = () => {
         {isLoading ? (
           <ActivityIndicator color="white" />
         ) : (
-          <Text className="font-semibold text-white">Sign In</Text>
+          <Text className="font-semibold text-white">
+            {signIn.status === "complete"
+              ? "Retry session activation"
+              : "Sign In"}
+          </Text>
         )}
       </Pressable>
 

@@ -1,7 +1,7 @@
 import { styled } from "nativewind";
 import React from "react";
 import { useAuth, useUser } from "@clerk/expo";
-import { ActivityIndicator, Pressable, Text } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text } from "react-native";
 import { SafeAreaView as RNSafeAreaView } from "react-native-safe-area-context";
 
 const SafeAreaView = styled(RNSafeAreaView);
@@ -20,7 +20,14 @@ const Settings = () => {
           </Text>
           <Pressable
             className="mt-6 items-center rounded-xl border border-red-500 p-4"
-            onPress={() => void signOut()}
+            onPress={() => {
+              signOut().catch(() => {
+                Alert.alert(
+                  "Sign out failed",
+                  "Check your connection and try again.",
+                );
+              });
+            }}
           >
             <Text className="font-semibold text-red-500">Sign Out</Text>
           </Pressable>

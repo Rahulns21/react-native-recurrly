@@ -1,6 +1,5 @@
 import { styled } from "nativewind";
 import { FlatList, Image, Text, View } from "react-native";
-import images from "@/constants/images";
 import { SafeAreaView as RNSafeAreaView } from "react-native-safe-area-context";
 import {
   HOME_BALANCE,
@@ -16,6 +15,8 @@ import UpcomingSubscriptionCard from "@/components/UpcomingSubscriptionCard";
 import SubscriptionCard from "@/components/SubscriptionCard";
 import { useState } from "react";
 import { router } from "expo-router";
+import { useUser } from "@clerk/expo";
+import DefaultAvatar from "@/assets/images/default-user.svg";
 
 const SafeAreaView = styled(RNSafeAreaView);
 
@@ -24,12 +25,26 @@ const navigateToSubscriptions = () => {
 };
 
 function HomeListHeader() {
+  const { user } = useUser();
+  const displayName =
+    user?.firstName ??
+    user?.username ??
+    user?.primaryEmailAddress?.emailAddress ??
+    HOME_USER.name;
+
   return (
     <>
       <View className="home-header">
         <View className="home-user">
-          <Image source={images.avatar} className="home-avatar" />
-          <Text className="home-user-name">{HOME_USER.name}</Text>
+          {user?.hasImage && user?.imageUrl ? (
+            <Image
+              source={{ uri: user.imageUrl }}
+              style={{ width: 40, height: 40, borderRadius: 20 }}
+            />
+          ) : (
+            <DefaultAvatar width={40} height={40} />
+          )}
+          <Text className="home-user-name">{displayName}</Text>
         </View>
 
         <Image source={icons.add} className="home-add-icon" />

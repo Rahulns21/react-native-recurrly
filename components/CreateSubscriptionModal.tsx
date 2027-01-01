@@ -2,6 +2,7 @@ import { icons } from "@/constants/icons";
 import { clsx } from "clsx";
 import dayjs from "dayjs";
 import { useState } from "react";
+import { usePostHog } from "posthog-react-native";
 import {
   findSubscriptionBrandIconSlug,
   findSubscriptionLocalIcon,
@@ -71,6 +72,7 @@ const CreateSubscriptionModal = ({
   const [price, setPrice] = useState("");
   const [frequency, setFrequency] = useState<BillingFrequency>("Monthly");
   const [category, setCategory] = useState<SubscriptionCategory>("Other");
+  const posthog = usePostHog();
 
   const parsedPrice = parsePrice(price);
   const isValid =
@@ -99,7 +101,7 @@ const CreateSubscriptionModal = ({
       frequency === "Monthly" ? "month" : "year",
     );
 
-    onCreate({
+    const subscription: Subscription = {
       id: `subscription-${startDate.valueOf()}-${Math.random()
         .toString(36)
         .slice(2, 8)}`,
@@ -116,6 +118,17 @@ const CreateSubscriptionModal = ({
       icon: findSubscriptionLocalIcon(name) ?? icons.wallet,
       billing: frequency,
       color: CATEGORY_COLORS[category],
+    };
+
+    onCreate(subscription);
+    posthog?.capture("subscription_created", {
+      subscription_id: subscription.id,
+      subscription_name: subscription.name,
+      category: subscription.category ?? null,
+      billing: subscription.billing,
+      price: subscription.price,
+      currency: subscription.currency ?? null,
+      status: subscription.status ?? null,
     });
 
     resetForm();

@@ -6,32 +6,52 @@ import {
   formatSubscriptionDateTime,
 } from "@/lib/utils";
 import { clsx } from "clsx";
+import { Path, Svg } from "react-native-svg";
+import { getSubscriptionBrandIcon } from "@/lib/subscription-icons";
 
 const SubscriptionCard = ({
   name,
   price,
   currency,
   icon,
+  brandIconSlug,
   billing,
   color,
   category,
   plan,
   renewalDate,
   onPress,
+  onDeletePress,
   expanded,
   paymentMethod,
   startDate,
   status,
 }: SubscriptionCardProps) => {
+  const brandIcon = brandIconSlug
+    ? getSubscriptionBrandIcon(brandIconSlug)
+    : undefined;
+
   return (
-    <Pressable
-      onPress={onPress}
+    <View
       className={clsx("sub-card", expanded ? "sub-card-expanded" : "bg-card")}
       style={!expanded && color ? { backgroundColor: color } : undefined}
     >
-      <View className="sub-head">
+      <Pressable
+        className="sub-head"
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+      >
         <View className="sub-main">
-          <Image source={icon} className="sub-icon" />
+          {brandIcon ? (
+            <View className="sub-icon bg-card items-center justify-center">
+              <Svg width={36} height={36} viewBox="0 0 24 24">
+                <Path d={brandIcon.path} fill={`#${brandIcon.hex}`} />
+              </Svg>
+            </View>
+          ) : (
+            <Image source={icon} className="sub-icon" />
+          )}
           <View className="sub-copy">
             <Text numberOfLines={1} className="sub-title">
               {name}
@@ -48,7 +68,7 @@ const SubscriptionCard = ({
           <Text className="sub-price">{formatCurrency(price, currency)}</Text>
           <Text className="sub-billing">{billing}</Text>
         </View>
-      </View>
+      </Pressable>
 
       {expanded && (
         <View className="sub-body">
@@ -105,9 +125,19 @@ const SubscriptionCard = ({
               </View>
             </View>
           </View>
+          {onDeletePress && (
+            <Pressable
+              className="sub-delete"
+              onPress={onDeletePress}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${name}`}
+            >
+              <Text className="sub-delete-text">Delete Subscription</Text>
+            </Pressable>
+          )}
         </View>
       )}
-    </Pressable>
+    </View>
   );
 };
 

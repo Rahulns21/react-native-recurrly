@@ -23,6 +23,9 @@ declare global {
     startDate?: string;
     price: number;
     currency?: string;
+    frequency?: string;
+    brandIconSlug?: string;
+    isUserAdded?: boolean;
     billing: string;
     renewalDate?: string;
     color?: string;
@@ -31,6 +34,7 @@ declare global {
   interface SubscriptionCardProps extends Omit<Subscription, "id"> {
     expanded: boolean;
     onPress: () => void;
+    onDeletePress?: () => void;
     onCancelPress?: () => void;
     isCancelling?: boolean;
   }
